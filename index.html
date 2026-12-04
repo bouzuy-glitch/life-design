@@ -1082,7 +1082,7 @@ function migrate(d){
   if(!d.assumptions.scenarios) d.assumptions.scenarios=E.clone(E.SCENARIOS_DEFAULT);
   d.insurance=d.insurance&&d.insurance.length?d.insurance:defaultInsurance();
   d.whatifs=d.whatifs||[]; d.audit=d.audit||[]; d.meta=d.meta||{rev:0};
-  d.card=d.card||defaultCard(); d.card.entries=d.card.entries||[]; d.card.recurring=d.card.recurring||[]; d.card.categories=d.card.categories&&d.card.categories.length?d.card.categories:defaultCard().categories;
+  d.card=d.card||defaultCard(); d.card.entries=d.card.entries||[]; d.card.recurring=d.card.recurring||[]; if(!(d.card.catVer>=2)||!d.card.categories||!d.card.categories.length){ d.card.categories=syncCardCategories(d.card.categories); d.card.catVer=2; } /* 2026-12 項目リスト更新を一度だけ反映。以後は利用者の編集を優先 */
   return d;
 }
 function audit(kind, target, before, after){
@@ -2027,7 +2027,12 @@ function insStatus(p, ym){
  * ========================================================= */
 function defaultCard(){
   return { name:'DCカード', closeDay:15, payDay:10, entries:[],
-    categories:['ゴルフ','ゴルフ関係','飲み会','Amazon','メルカリ','交通費','車関係','テスラ電気代','家族食事','家族食費','その他娯楽','その他費用'] };
+    catVer:2, categories:['ゴルフ','ゴルフ関係','ゴルフ練習','飲み会','交際費','Amazon','メルカリ','交通費','車関係','テスラ電気代','家族食事','家族食費','病院・薬','鍼','服よしのり','服ひろこ','まめ関係','ふるさと納税','アムウェイ','その他娯楽','その他費用'] };
+}
+/* 項目リストを最新の標準リストにそろえる（自分で追加した項目は「その他」の前に残す） */
+function syncCardCategories(cur){
+  var def=defaultCard().categories, extra=(cur||[]).filter(function(c){ return def.indexOf(c)<0; });
+  var at=def.indexOf('その他娯楽'); return def.slice(0,at).concat(extra, def.slice(at));
 }
 function ymAdd(ym,n){ var y=+ym.slice(0,4), m=+ym.slice(5,7)-1+n; y+=Math.floor(m/12); m=((m%12)+12)%12; return y+'-'+String(m+1).padStart(2,'0'); }
 function todayStr(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
@@ -2061,6 +2066,16 @@ function ensureRecurring(){
     }
   });
   return changed;
+}
+function catSheet(){
+  openSheet('項目のリストを編集',
+    '<label class="f"><span>項目（1行に1つ。上からの順番でリストに出ます）</span><textarea class="inp" name="cats" rows="14" style="height:auto;line-height:1.7">'+esc(S.card.categories.join('\n'))+'</textarea></label>'+
+    '<p class="sub">消した項目を使った明細は、そのままの項目名で残ります。</p>',
+    function(){
+      var list=(fv('cats')||'').split('\n').map(function(c){ return c.trim(); }).filter(function(c,i,a){ return c&&a.indexOf(c)===i; });
+      if(!list.length){ toast('項目を1つ以上入力してください'); return false; }
+      S.card.categories=list; toast('項目のリストを保存しました'); return true;
+    }, {saveLabel:'保存'});
 }
 function recSheet(r){
   var isNew=!r; r=r||{name:'', day:1, use:'personal', cat:'その他費用', amount:null};
@@ -2099,7 +2114,7 @@ function viewCard(){
   h+='<div class="card"><div class="grid2">'+
     '<div class="stat"><div class="k">次の支払い（'+esc(cardPayLabel(nextPay))+'）</div><div class="v num">'+yen(np.total)+'</div><div class="d muted">個人 '+yen(np.personal)+'<br>会社 '+yen(np.company)+'</div></div>'+
     '<div class="stat"><div class="k">今の利用中（'+mdLabel(cur,C.closeDay)+'締め）</div><div class="v num">'+yen(cardSum(cur).total)+'</div><div class="d muted">個人 '+yen(cardSum(cur).personal)+'<br>会社 '+yen(cardSum(cur).company)+'</div></div>'+
-    '</div><button class="btn primary" style="width:100%;margin-top:12px" data-act="card-add">＋ 利用を追加</button></div>';
+    '</div><button class="btn primary" style="width:100%;margin-top:12px" data-act="card-add">＋ 利用を追加</button><button class="btn" style="width:100%;margin-top:8px" data-act="cat-edit">項目のリストを編集</button></div>';
   // 選択した支払い月
   h+='<div class="card"><div class="row between"><button class="icon-btn" data-act="card-ym" data-d="-1" aria-label="前の支払い">‹</button>'+
     '<div style="text-align:center"><div style="font-weight:700">'+esc(cardPayLabel(sel))+' 支払い分</div><div class="sub">'+esc(cardPeriod(sel))+'利用分 <span class="badge '+st.cls+'">'+st.label+'</span></div></div>'+
@@ -2959,6 +2974,7 @@ document.addEventListener('click', function(ev){
     case 'sheet-del': if(sheetDel) sheetDel(); break;
     case 'card-add': cardSheet(null); break;
     case 'rec-add': recSheet(null); break;
+    case 'cat-edit': catSheet(); break;
     case 'rec-edit': var rr2=(S.card.recurring||[]).filter(function(y){return y.id===el.getAttribute('data-id');})[0]; if(rr2) recSheet(rr2); break;
     case 'card-use': var cu=el.getAttribute('data-v'); document.querySelector('#sheetForm [name="use"]').value=cu; document.querySelectorAll('#sheetForm [data-act="card-use"]').forEach(function(b){ b.setAttribute('aria-pressed',String(b.getAttribute('data-v')===cu)); }); document.getElementById('cardPv').hidden=(cu==='company'); break;
     case 'card-edit': var ce=S.card.entries.filter(function(y){return y.id===el.getAttribute('data-id');})[0]; if(ce) cardSheet(ce); break;
