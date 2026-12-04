@@ -3060,13 +3060,15 @@ function importJson(file){
   rd.onload=function(){
     try{
       var d=JSON.parse(rd.result);
-      if(d&&d.cardRecurring&&!d.assetItems){
-        var list=d.cardRecurring.filter(function(r){ return r&&r.name&&r.day>=1&&r.day<=31&&typeof r.amount==='number'; });
-        if(!list.length) throw new Error('毎月の引落が入っていません');
+      if(d&&(d.cardRecurring||d.cardCategories)&&!d.assetItems){
+        var list=(d.cardRecurring||[]).filter(function(r){ return r&&r.name&&r.day>=1&&r.day<=31&&typeof r.amount==='number'&&!S.card.recurring.some(function(x){ return x.name===String(r.name)&&x.day===Math.floor(r.day); }); });
+        var newCats=(d.cardCategories||[]).map(function(c){ return String(c).trim(); }).filter(function(c,i,a){ return c&&a.indexOf(c)===i&&S.card.categories.indexOf(c)<0; });
+        if(!list.length&&!newCats.length) throw new Error('追加する内容がありません（すでに登録済みの可能性があります）');
         var cs=cardCycleStart(cardCloseYm(todayStr()));
-        confirmSheet('毎月の引落を追加','「'+esc(file.name)+'」の毎月の引落'+list.length+'件（'+list.map(function(r){return esc(r.name);}).join('、')+'）をカードタブに追加します。今の利用中（'+(+cs.slice(5,7))+'月'+(+cs.slice(8,10))+'日〜）の分から明細に入ります。','追加する',function(){
+        confirmSheet('カードの設定を追加','「'+esc(file.name)+'」から次の内容をカードタブに追加します。'+(newCats.length?'<br>・項目'+newCats.length+'件（'+newCats.map(esc).join('、')+'）':'')+(list.length?'<br>・毎月の引落'+list.length+'件（'+list.map(function(r){return esc(r.name);}).join('、')+'）。今の利用中（'+(+cs.slice(5,7))+'月'+(+cs.slice(8,10))+'日〜）の分から明細に入ります。':''),'追加する',function(){
+          newCats.forEach(function(c){ S.card.categories.push(c); });
           list.forEach(function(r){ S.card.recurring.push({id:uid('rc'), name:String(r.name), day:Math.floor(r.day), use:r.use==='company'?'company':'personal', cat:S.card.categories.indexOf(r.cat)>=0?r.cat:'その他費用', amount:Math.round(r.amount), startDate:cs, skip:[]}); });
-          ensureRecurring(); save(); toast('毎月の引落を追加しました'); go('card');
+          ensureRecurring(); save(); toast('カードの設定を追加しました'); go('card');
         });
         return;
       }
