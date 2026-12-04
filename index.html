@@ -73,7 +73,7 @@ html.hide-amt input.num[inputmode="decimal"]:not(:focus){-webkit-text-security:d
 
 /* tabs */
 .tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;background:color-mix(in srgb,var(--surface) 94%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-.tabs .wrap{display:grid;grid-template-columns:repeat(5,1fr);height:58px}
+.tabs .wrap{display:grid;grid-template-columns:repeat(6,1fr);height:58px}
 .tab{border:0;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:10.5px;color:var(--ink-3);min-height:44px}
 .tab svg{width:23px;height:23px}
 .tab[aria-current="page"]{color:var(--accent);font-weight:600}
@@ -149,6 +149,8 @@ input[type=range]{width:100%;height:32px;accent-color:var(--accent)}
 .li .v{text-align:right;font-weight:600}
 .li.tap{cursor:pointer}
 .li.tap:active{background:var(--surface-2)}
+.cbar{height:6px;border-radius:3px;background:var(--surface-2);margin-top:4px;overflow:hidden}
+.cbar i{display:block;height:100%;background:var(--accent);border-radius:3px}
 .dot{width:10px;height:10px;border-radius:3px;flex:none}
 
 /* monthly input cards */
@@ -244,6 +246,7 @@ details.more summary::-webkit-details-marker{display:none}
     <button class="tab" data-act="go" data-to="life"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M17 7.5c0-1.9-2.2-3-5-3s-5 1.1-5 3 2.2 2.6 5 3.3 5 1.6 5 3.6-2.2 3.1-5 3.1-5-1.2-5-3.1"/></svg>収支</button>
     <button class="tab" data-act="go" data-to="future"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19h18"/><path d="M4 16l5-5 4 3 7-8"/><path d="M15 6h5v5"/></svg>未来</button>
     <button class="tab" data-act="go" data-to="ins"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>保険</button>
+    <button class="tab" data-act="go" data-to="card"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>カード</button>
   </div>
 </nav>
 
@@ -1079,6 +1082,7 @@ function migrate(d){
   if(!d.assumptions.scenarios) d.assumptions.scenarios=E.clone(E.SCENARIOS_DEFAULT);
   d.insurance=d.insurance&&d.insurance.length?d.insurance:defaultInsurance();
   d.whatifs=d.whatifs||[]; d.audit=d.audit||[]; d.meta=d.meta||{rev:0};
+  d.card=d.card||defaultCard(); d.card.entries=d.card.entries||[]; d.card.categories=d.card.categories&&d.card.categories.length?d.card.categories:defaultCard().categories;
   return d;
 }
 function audit(kind, target, before, after){
@@ -1391,7 +1395,7 @@ function futureInput(scn){ if(!baseYm()) return null; return E.buildInput(S,{sce
  * ルーティング
  * ========================================================= */
 var WELCOME_INS_NOTE='どちらの場合も、保険3項目（終身保険・変額保険・外貨建て保険）のひな形が入ります。実際の内容は保険タブで編集するか、claude.ai版から保存したJSONを「設定 → JSONから復元」で読み込んでください。';
-var ROUTES=['home','assets','life','future','ins','ai','prefs'];
+var ROUTES=['home','assets','life','future','ins','card','ai','prefs'];
 function go(r){ if(ROUTES.indexOf(r)<0) r='home'; ui.route=r; if(location.hash!=='#'+r){ try{ history_replace(r); }catch(e){} } render(); window.scrollTo(0,0); }
 function history_replace(r){ location.hash=r; }
 window.addEventListener('hashchange',function(){ var r=location.hash.replace('#',''); if(r&&r!==ui.route&&ROUTES.indexOf(r)>=0){ ui.route=r; render(); window.scrollTo(0,0);} });
@@ -1409,6 +1413,7 @@ function render(){
       case 'life': h=viewLife(); break;
       case 'future': h=viewFuture(); break;
       case 'ins': h=ui.insId?viewInsDetail():viewIns(); break;
+      case 'card': h=viewCard(); break;
       case 'ai': h=viewAI(); break;
       case 'prefs': h=viewPrefs(); break;
     }
@@ -2016,6 +2021,69 @@ function insStatus(p, ym){
   if(c!==null&&insEst(p,ym)) return {label:'概算（総資産に計上）', cls:'est', jpy:c};
   if(c!==null) return {label:p.kind==='pgf'?'公式':'積立', cls:'ok', jpy:c};
   return {label:p.kind==='pgf'?'未確認':'未登録', cls:'na', jpy:null};
+}
+/* =========================================================
+ * カード利用（資産管理・将来予測とは連動しない。月の利用状況の確認専用）
+ * ========================================================= */
+function defaultCard(){
+  return { name:'DCカード', closeDay:15, payDay:10, entries:[],
+    categories:['ゴルフ','ゴルフ関係','飲み会','Amazon','メルカリ','交通費','車関係','テスラ電気代','家族食事','家族食費','その他娯楽','その他費用'] };
+}
+function ymAdd(ym,n){ var y=+ym.slice(0,4), m=+ym.slice(5,7)-1+n; y+=Math.floor(m/12); m=((m%12)+12)%12; return y+'-'+String(m+1).padStart(2,'0'); }
+function todayStr(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+/* 利用日 → 締め月（YYYY-MM）。締め日以前はその月、締め日より後は翌月の締め */
+function cardCloseYm(date){ var c=S.card.closeDay||15; return +date.slice(8,10)<=c?date.slice(0,7):ymAdd(date.slice(0,7),1); }
+function cardPayYm(closeYm){ return ymAdd(closeYm,1); }
+function mdLabel(ym,day){ return (+ym.slice(5,7))+'月'+day+'日'; }
+function cardPeriod(closeYm){ var c=S.card.closeDay||15; return mdLabel(ymAdd(closeYm,-1),c+1)+'〜'+mdLabel(closeYm,c); }
+function cardPayLabel(closeYm){ var py=cardPayYm(closeYm); return E.ymYear(py)+'年'+mdLabel(py,S.card.payDay||10); }
+function cardSum(closeYm){ var t=0,n=0; S.card.entries.forEach(function(e){ if(cardCloseYm(e.date)===closeYm){ t+=e.amount||0; n++; } }); return {total:t,count:n}; }
+function cardState(closeYm){ var t=todayStr(), cy=cardCloseYm(t); if(closeYm>=cy) return closeYm===cy?{label:'利用中',cls:'acc'}:{label:'これから',cls:'na'};
+  var py=cardPayYm(closeYm), payDate=py+'-'+String(S.card.payDay||10).padStart(2,'0'); return t<payDate?{label:'締め済み・支払い待ち',cls:'est'}:{label:'支払い済み',cls:'ok'}; }
+function viewCard(){
+  var C=S.card, today=todayStr(), cur=cardCloseYm(today);
+  if(!ui.cardYm) ui.cardYm=cur;
+  var sel=ui.cardYm, sm=cardSum(sel), st=cardState(sel);
+  var prev=ymAdd(cur,-1), prevSt=cardState(prev), nextPay=(prevSt.cls==='est')?prev:cur, np=cardSum(nextPay);
+  var h='<h1>カード利用</h1><div class="sub">'+esc(C.name)+'・'+(C.closeDay)+'日締め／翌月'+(C.payDay)+'日払い。資産管理・将来予測とは連動しません。</div>';
+  h+='<div class="card"><div class="grid2">'+
+    '<div class="stat"><div class="k">次の支払い（'+esc(cardPayLabel(nextPay))+'）</div><div class="v num">'+yen(np.total)+'</div><div class="d muted">'+esc(cardPeriod(nextPay))+'利用分'+(nextPay===cur?'・利用中':'')+'</div></div>'+
+    '<div class="stat"><div class="k">今の利用中（'+mdLabel(cur,C.closeDay)+'締め）</div><div class="v num">'+yen(cardSum(cur).total)+'</div><div class="d muted">'+cardSum(cur).count+'件</div></div>'+
+    '</div><button class="btn primary" style="width:100%;margin-top:12px" data-act="card-add">＋ 利用を追加</button></div>';
+  // 選択した支払い月
+  h+='<div class="card"><div class="row between"><button class="icon-btn" data-act="card-ym" data-d="-1" aria-label="前の支払い">‹</button>'+
+    '<div style="text-align:center"><div style="font-weight:700">'+esc(cardPayLabel(sel))+' 支払い分</div><div class="sub">'+esc(cardPeriod(sel))+'利用分 <span class="badge '+st.cls+'">'+st.label+'</span></div></div>'+
+    '<button class="icon-btn" data-act="card-ym" data-d="1" aria-label="次の支払い">›</button></div>'+
+    '<div style="text-align:center;margin-top:6px"><div class="hero-num num">'+yen(sm.total)+'</div><div class="sub">'+sm.count+'件'+(sel!==cur?' ・ <a href="#" data-act="card-ym" data-d="0">今の利用中に戻る</a>':'')+'</div></div></div>';
+  var es=C.entries.filter(function(e){ return cardCloseYm(e.date)===sel; });
+  if(es.length){
+    var by={}; es.forEach(function(e){ by[e.cat]=(by[e.cat]||0)+(e.amount||0); });
+    var cats=Object.keys(by).sort(function(a,b){ return by[b]-by[a]; }), mx=by[cats[0]]||1;
+    h+='<div class="card"><h2>項目別</h2>'+cats.map(function(k){ return '<div style="padding:6px 0"><div class="row between" style="font-size:13.5px"><span>'+esc(k)+'</span><b class="num">'+yen(by[k])+'</b></div><div class="cbar"><i style="width:'+(HIDE?0:Math.max(2,Math.round(by[k]/mx*100)))+'%"></i></div></div>'; }).join('')+'</div>';
+    es.sort(function(a,b){ return a.date<b.date?1:a.date>b.date?-1:0; });
+    h+='<div class="card"><h2>明細</h2><div class="list">'+es.map(function(e){ return '<div class="li tap" data-act="card-edit" data-id="'+e.id+'"><div class="main"><div class="t">'+esc(e.cat)+(e.memo?'<span class="muted" style="font-weight:400">・'+esc(e.memo)+'</span>':'')+'</div><div class="s">'+(+e.date.slice(5,7))+'月'+(+e.date.slice(8,10))+'日</div></div><div class="v num">'+yen(e.amount)+'</div></div>'; }).join('')+'</div></div>';
+  } else h+='<div class="card"><div class="empty">この支払い分の利用はまだありません。</div></div>';
+  // 支払い額の推移（直近6回）
+  var rows=''; for(var k=0;k<6;k++){ var cy=ymAdd(cur,-k), s2=cardSum(cy), st2=cardState(cy);
+    rows+='<div class="li tap" data-act="card-sel" data-ym="'+cy+'"><div class="main"><div class="t">'+esc(cardPayLabel(cy))+'</div><div class="s">'+esc(cardPeriod(cy))+'利用分・'+s2.count+'件</div></div><span class="badge '+st2.cls+'">'+st2.label+'</span><div class="v num" style="min-width:96px">'+yen(s2.total)+'</div></div>'; }
+  h+='<div class="card"><h2>支払い額の推移</h2><div class="list">'+rows+'</div><p class="sub">支払日が土日祝の場合は翌営業日になります（この画面では日付を調整していません）。</p></div>';
+  return h;
+}
+function cardSheet(e){
+  var isNew=!e; e=e||{date:todayStr(), cat:S.card.categories[0], memo:'', amount:null};
+  var opts=S.card.categories.map(function(c){return [c,c];}); if(S.card.categories.indexOf(e.cat)<0) opts.push([e.cat,e.cat]);
+  openSheet(isNew?'カード利用を追加':'カード利用を編集',
+    '<label class="f"><span>利用日</span><input class="inp" type="date" name="date" value="'+esc(e.date)+'"></label>'+
+    selField('cat','項目',opts,e.cat)+textField('memo','内容',e.memo,'例：〇〇カントリー')+moneyField('amount','金額',e.amount,'円'),
+    function(){
+      var d=fv('date'), a=manVal('amount');
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(d||'')){ toast('利用日を入力してください'); return false; }
+      if(a===null||a===0){ toast('金額を入力してください'); return false; }
+      var x={id:e.id||uid('cd'), date:d, cat:fv('cat'), memo:(fv('memo')||'').trim(), amount:a};
+      if(isNew) S.card.entries.push(x); else S.card.entries=S.card.entries.map(function(y){ return y.id===x.id?x:y; });
+      ui.cardYm=cardCloseYm(d); toast(cardPayLabel(cardCloseYm(d))+'支払い分に入れました'); return true;
+    },
+    {saveLabel:isNew?'追加':'保存', del:isNew?null:function(){ S.card.entries=S.card.entries.filter(function(y){return y.id!==e.id;}); save(); closeSheet(); render(); toast('削除しました'); return false; }});
 }
 function viewIns(){
   var ym=baseYm()||nowYm();
@@ -2828,6 +2896,10 @@ document.addEventListener('click', function(ev){
     case 'sheet-close': closeSheet(); break;
     case 'sheet-save': if(sheetSave){ var ok=sheetSave(); if(ok!==false){ closeSheet(); save(); render(); } } break;
     case 'sheet-del': if(sheetDel) sheetDel(); break;
+    case 'card-add': cardSheet(null); break;
+    case 'card-edit': var ce=S.card.entries.filter(function(y){return y.id===el.getAttribute('data-id');})[0]; if(ce) cardSheet(ce); break;
+    case 'card-ym': ev.preventDefault&&ev.preventDefault(); var dd=+el.getAttribute('data-d'); ui.cardYm=dd===0?cardCloseYm(todayStr()):ymAdd(ui.cardYm||cardCloseYm(todayStr()),dd); render(); break;
+    case 'card-sel': ui.cardYm=el.getAttribute('data-ym'); render(); window.scrollTo(0,0); break;
   }
 });
 function newMonth(){
