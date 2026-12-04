@@ -2037,7 +2037,8 @@ function cardPayYm(closeYm){ return ymAdd(closeYm,1); }
 function mdLabel(ym,day){ return (+ym.slice(5,7))+'月'+day+'日'; }
 function cardPeriod(closeYm){ var c=S.card.closeDay||15; return mdLabel(ymAdd(closeYm,-1),c+1)+'〜'+mdLabel(closeYm,c); }
 function cardPayLabel(closeYm){ var py=cardPayYm(closeYm); return E.ymYear(py)+'年'+mdLabel(py,S.card.payDay||10); }
-function cardSum(closeYm){ var t=0,n=0; S.card.entries.forEach(function(e){ if(cardCloseYm(e.date)===closeYm){ t+=e.amount||0; n++; } }); return {total:t,count:n}; }
+function cardIsCo(e){ return e.use==='company'; }
+function cardSum(closeYm){ var t=0,n=0,pv=0,co=0,np=0,nc=0; S.card.entries.forEach(function(e){ if(cardCloseYm(e.date)===closeYm){ var a=e.amount||0; t+=a; n++; if(cardIsCo(e)){ co+=a; nc++; } else { pv+=a; np++; } } }); return {total:t,count:n,personal:pv,company:co,np:np,nc:nc}; }
 function cardState(closeYm){ var t=todayStr(), cy=cardCloseYm(t); if(closeYm>=cy) return closeYm===cy?{label:'利用中',cls:'acc'}:{label:'これから',cls:'na'};
   var py=cardPayYm(closeYm), payDate=py+'-'+String(S.card.payDay||10).padStart(2,'0'); return t<payDate?{label:'締め済み・支払い待ち',cls:'est'}:{label:'支払い済み',cls:'ok'}; }
 function viewCard(){
@@ -2047,39 +2048,46 @@ function viewCard(){
   var prev=ymAdd(cur,-1), prevSt=cardState(prev), nextPay=(prevSt.cls==='est')?prev:cur, np=cardSum(nextPay);
   var h='<h1>カード利用</h1><div class="sub">'+esc(C.name)+'・'+(C.closeDay)+'日締め／翌月'+(C.payDay)+'日払い。資産管理・将来予測とは連動しません。</div>';
   h+='<div class="card"><div class="grid2">'+
-    '<div class="stat"><div class="k">次の支払い（'+esc(cardPayLabel(nextPay))+'）</div><div class="v num">'+yen(np.total)+'</div><div class="d muted">'+esc(cardPeriod(nextPay))+'利用分'+(nextPay===cur?'・利用中':'')+'</div></div>'+
-    '<div class="stat"><div class="k">今の利用中（'+mdLabel(cur,C.closeDay)+'締め）</div><div class="v num">'+yen(cardSum(cur).total)+'</div><div class="d muted">'+cardSum(cur).count+'件</div></div>'+
+    '<div class="stat"><div class="k">次の支払い（'+esc(cardPayLabel(nextPay))+'）</div><div class="v num">'+yen(np.total)+'</div><div class="d muted">個人 '+yen(np.personal)+'<br>会社 '+yen(np.company)+'</div></div>'+
+    '<div class="stat"><div class="k">今の利用中（'+mdLabel(cur,C.closeDay)+'締め）</div><div class="v num">'+yen(cardSum(cur).total)+'</div><div class="d muted">個人 '+yen(cardSum(cur).personal)+'<br>会社 '+yen(cardSum(cur).company)+'</div></div>'+
     '</div><button class="btn primary" style="width:100%;margin-top:12px" data-act="card-add">＋ 利用を追加</button></div>';
   // 選択した支払い月
   h+='<div class="card"><div class="row between"><button class="icon-btn" data-act="card-ym" data-d="-1" aria-label="前の支払い">‹</button>'+
     '<div style="text-align:center"><div style="font-weight:700">'+esc(cardPayLabel(sel))+' 支払い分</div><div class="sub">'+esc(cardPeriod(sel))+'利用分 <span class="badge '+st.cls+'">'+st.label+'</span></div></div>'+
     '<button class="icon-btn" data-act="card-ym" data-d="1" aria-label="次の支払い">›</button></div>'+
-    '<div style="text-align:center;margin-top:6px"><div class="hero-num num">'+yen(sm.total)+'</div><div class="sub">'+sm.count+'件'+(sel!==cur?' ・ <a href="#" data-act="card-ym" data-d="0">今の利用中に戻る</a>':'')+'</div></div></div>';
+    '<div style="text-align:center;margin-top:6px"><div class="hero-num num">'+yen(sm.total)+'</div><div class="grid2" style="margin-top:8px;text-align:left"><div class="stat"><div class="k">個人使用（'+sm.np+'件）</div><div class="v num">'+yen(sm.personal)+'</div></div><div class="stat"><div class="k">会社使用（'+sm.nc+'件）</div><div class="v num">'+yen(sm.company)+'</div></div></div><div class="sub" style="margin-top:6px">合計 '+sm.count+'件'+(sel!==cur?' ・ <a href="#" data-act="card-ym" data-d="0">今の利用中に戻る</a>':'')+'</div></div></div>';
   var es=C.entries.filter(function(e){ return cardCloseYm(e.date)===sel; });
-  if(es.length){
-    var by={}; es.forEach(function(e){ by[e.cat]=(by[e.cat]||0)+(e.amount||0); });
+  es.sort(function(a,b){ return a.date<b.date?1:a.date>b.date?-1:0; });
+  var pe=es.filter(function(e){return !cardIsCo(e);}), ce=es.filter(cardIsCo);
+  var md=function(e){ return (+e.date.slice(5,7))+'月'+(+e.date.slice(8,10))+'日'; };
+  if(pe.length){
+    var by={}; pe.forEach(function(e){ by[e.cat]=(by[e.cat]||0)+(e.amount||0); });
     var cats=Object.keys(by).sort(function(a,b){ return by[b]-by[a]; }), mx=by[cats[0]]||1;
-    h+='<div class="card"><h2>項目別</h2>'+cats.map(function(k){ return '<div style="padding:6px 0"><div class="row between" style="font-size:13.5px"><span>'+esc(k)+'</span><b class="num">'+yen(by[k])+'</b></div><div class="cbar"><i style="width:'+(HIDE?0:Math.max(2,Math.round(by[k]/mx*100)))+'%"></i></div></div>'; }).join('')+'</div>';
-    es.sort(function(a,b){ return a.date<b.date?1:a.date>b.date?-1:0; });
-    h+='<div class="card"><h2>明細</h2><div class="list">'+es.map(function(e){ return '<div class="li tap" data-act="card-edit" data-id="'+e.id+'"><div class="main"><div class="t">'+esc(e.cat)+(e.memo?'<span class="muted" style="font-weight:400">・'+esc(e.memo)+'</span>':'')+'</div><div class="s">'+(+e.date.slice(5,7))+'月'+(+e.date.slice(8,10))+'日</div></div><div class="v num">'+yen(e.amount)+'</div></div>'; }).join('')+'</div></div>';
-  } else h+='<div class="card"><div class="empty">この支払い分の利用はまだありません。</div></div>';
+    h+='<div class="card"><h2>個人使用・項目別</h2>'+cats.map(function(k){ return '<div style="padding:6px 0"><div class="row between" style="font-size:13.5px"><span>'+esc(k)+'</span><b class="num">'+yen(by[k])+'</b></div><div class="cbar"><i style="width:'+(HIDE?0:Math.max(2,Math.round(by[k]/mx*100)))+'%"></i></div></div>'; }).join('')+'</div>';
+    h+='<div class="card"><h2>個人使用・明細</h2><div class="list">'+pe.map(function(e){ return '<div class="li tap" data-act="card-edit" data-id="'+e.id+'"><div class="main"><div class="t">'+esc(e.cat)+(e.memo?'<span class="muted" style="font-weight:400">・'+esc(e.memo)+'</span>':'')+'</div><div class="s">'+md(e)+'</div></div><div class="v num">'+yen(e.amount)+'</div></div>'; }).join('')+'</div></div>';
+  }
+  if(ce.length) h+='<div class="card"><h2>会社使用・明細</h2><div class="list">'+ce.map(function(e){ return '<div class="li tap" data-act="card-edit" data-id="'+e.id+'"><div class="main"><div class="t">'+md(e)+'</div></div><div class="v num">'+yen(e.amount)+'</div></div>'; }).join('')+'</div></div>';
+  if(!es.length) h+='<div class="card"><div class="empty">この支払い分の利用はまだありません。</div></div>';
   // 支払い額の推移（直近6回）
   var rows=''; for(var k=0;k<6;k++){ var cy=ymAdd(cur,-k), s2=cardSum(cy), st2=cardState(cy);
-    rows+='<div class="li tap" data-act="card-sel" data-ym="'+cy+'"><div class="main"><div class="t">'+esc(cardPayLabel(cy))+'</div><div class="s">'+esc(cardPeriod(cy))+'利用分・'+s2.count+'件</div></div><span class="badge '+st2.cls+'">'+st2.label+'</span><div class="v num" style="min-width:96px">'+yen(s2.total)+'</div></div>'; }
+    rows+='<div class="li tap" data-act="card-sel" data-ym="'+cy+'"><div class="main"><div class="t">'+esc(cardPayLabel(cy))+'</div><div class="s">'+esc(cardPeriod(cy))+'利用分<br>個人 '+yen(s2.personal)+'・会社 '+yen(s2.company)+'</div></div><span class="badge '+st2.cls+'">'+st2.label+'</span><div class="v num" style="min-width:96px">'+yen(s2.total)+'</div></div>'; }
   h+='<div class="card"><h2>支払い額の推移</h2><div class="list">'+rows+'</div><p class="sub">支払日が土日祝の場合は翌営業日になります（この画面では日付を調整していません）。</p></div>';
   return h;
 }
 function cardSheet(e){
-  var isNew=!e; e=e||{date:todayStr(), cat:S.card.categories[0], memo:'', amount:null};
-  var opts=S.card.categories.map(function(c){return [c,c];}); if(S.card.categories.indexOf(e.cat)<0) opts.push([e.cat,e.cat]);
+  var isNew=!e; e=e||{date:todayStr(), use:'personal', cat:S.card.categories[0], memo:'', amount:null};
+  var co=cardIsCo(e);
+  var opts=S.card.categories.map(function(c){return [c,c];}); if(e.cat&&S.card.categories.indexOf(e.cat)<0) opts.push([e.cat,e.cat]);
   openSheet(isNew?'カード利用を追加':'カード利用を編集',
+    '<div class="seg" style="margin-top:4px"><button type="button" data-act="card-use" data-v="personal" aria-pressed="'+(!co)+'">個人使用</button><button type="button" data-act="card-use" data-v="company" aria-pressed="'+co+'">会社使用</button></div><input type="hidden" name="use" value="'+(co?'company':'personal')+'">'+
     '<label class="f"><span>利用日</span><input class="inp" type="date" name="date" value="'+esc(e.date)+'"></label>'+
-    selField('cat','項目',opts,e.cat)+textField('memo','内容',e.memo,'例：〇〇カントリー')+moneyField('amount','金額',e.amount,'円'),
+    '<div id="cardPv"'+(co?' hidden':'')+'>'+selField('cat','項目',opts,e.cat||S.card.categories[0])+textField('memo','内容',e.memo,'例：〇〇カントリー')+'</div>'+moneyField('amount','金額',e.amount,'円'),
     function(){
       var d=fv('date'), a=manVal('amount');
       if(!/^\d{4}-\d{2}-\d{2}$/.test(d||'')){ toast('利用日を入力してください'); return false; }
       if(a===null||a===0){ toast('金額を入力してください'); return false; }
-      var x={id:e.id||uid('cd'), date:d, cat:fv('cat'), memo:(fv('memo')||'').trim(), amount:a};
+      var u=fv('use')==='company'?'company':'personal';
+      var x=u==='company'?{id:e.id||uid('cd'), use:u, date:d, amount:a}:{id:e.id||uid('cd'), use:u, date:d, cat:fv('cat'), memo:(fv('memo')||'').trim(), amount:a};
       if(isNew) S.card.entries.push(x); else S.card.entries=S.card.entries.map(function(y){ return y.id===x.id?x:y; });
       ui.cardYm=cardCloseYm(d); toast(cardPayLabel(cardCloseYm(d))+'支払い分に入れました'); return true;
     },
@@ -2897,6 +2905,7 @@ document.addEventListener('click', function(ev){
     case 'sheet-save': if(sheetSave){ var ok=sheetSave(); if(ok!==false){ closeSheet(); save(); render(); } } break;
     case 'sheet-del': if(sheetDel) sheetDel(); break;
     case 'card-add': cardSheet(null); break;
+    case 'card-use': var cu=el.getAttribute('data-v'); document.querySelector('#sheetForm [name="use"]').value=cu; document.querySelectorAll('#sheetForm [data-act="card-use"]').forEach(function(b){ b.setAttribute('aria-pressed',String(b.getAttribute('data-v')===cu)); }); document.getElementById('cardPv').hidden=(cu==='company'); break;
     case 'card-edit': var ce=S.card.entries.filter(function(y){return y.id===el.getAttribute('data-id');})[0]; if(ce) cardSheet(ce); break;
     case 'card-ym': ev.preventDefault&&ev.preventDefault(); var dd=+el.getAttribute('data-d'); ui.cardYm=dd===0?cardCloseYm(todayStr()):ymAdd(ui.cardYm||cardCloseYm(todayStr()),dd); render(); break;
     case 'card-sel': ui.cardYm=el.getAttribute('data-ym'); render(); window.scrollTo(0,0); break;
