@@ -1083,6 +1083,12 @@ function migrate(d){
   d.insurance=d.insurance&&d.insurance.length?d.insurance:defaultInsurance();
   d.whatifs=d.whatifs||[]; d.audit=d.audit||[]; d.meta=d.meta||{rev:0};
   d.card=d.card||defaultCard(); d.card.entries=d.card.entries||[]; d.card.recurring=d.card.recurring||[]; if(!(d.card.catVer>=2)||!d.card.categories||!d.card.categories.length){ d.card.categories=syncCardCategories(d.card.categories); d.card.catVer=2; } /* 2026-12 項目リスト更新を一度だけ反映。以後は利用者の編集を優先 */
+  if(d.card.catVer<3){ /* 「家族食費」を「よし食事」に変更（明細・毎月の引落も） */
+    var cc=d.card.categories, i=cc.indexOf('家族食費');
+    if(i>=0){ if(cc.indexOf('よし食事')>=0) cc.splice(i,1); else cc[i]='よし食事'; }
+    d.card.entries.forEach(function(e){ if(e.cat==='家族食費') e.cat='よし食事'; });
+    d.card.recurring.forEach(function(r){ if(r.cat==='家族食費') r.cat='よし食事'; });
+    d.card.catVer=3; }
   return d;
 }
 function audit(kind, target, before, after){
@@ -2027,7 +2033,7 @@ function insStatus(p, ym){
  * ========================================================= */
 function defaultCard(){
   return { name:'DCカード', closeDay:15, payDay:10, entries:[],
-    catVer:2, categories:['ゴルフ','ゴルフ関係','ゴルフ練習','飲み会','交際費','Amazon','メルカリ','交通費','車関係','テスラ電気代','家族食事','家族食費','病院・薬','鍼','服よしのり','服ひろこ','まめ関係','ふるさと納税','アムウェイ','その他娯楽','その他費用'] };
+    catVer:3, categories:['ゴルフ','ゴルフ関係','ゴルフ練習','飲み会','交際費','Amazon','メルカリ','交通費','車関係','テスラ電気代','家族食事','よし食事','病院・薬','鍼','服よしのり','服ひろこ','まめ関係','ふるさと納税','アムウェイ','その他娯楽','その他費用'] };
 }
 /* 項目リストを最新の標準リストにそろえる（自分で追加した項目は「その他」の前に残す） */
 function syncCardCategories(cur){
