@@ -2136,7 +2136,7 @@ function viewCard(){
     h+='<div class="card"><h2>個人使用・項目別</h2>'+cats.map(function(k){ return '<div style="padding:6px 0"><div class="row between" style="font-size:13.5px"><span>'+esc(k)+'</span><b class="num">'+yen(by[k])+'</b></div><div class="cbar"><i style="width:'+(HIDE?0:Math.max(2,Math.round(by[k]/mx*100)))+'%"></i></div></div>'; }).join('')+'</div>';
     h+='<div class="card"><h2>個人使用・明細</h2><div class="list">'+pe.map(function(e){ return '<div class="li tap" data-act="card-edit" data-id="'+e.id+'"><div class="main"><div class="t">'+esc(e.cat)+(e.memo?'<span class="muted" style="font-weight:400">・'+esc(e.memo)+'</span>':'')+(e.recId?' <span class="badge acc">毎月</span>':'')+'</div><div class="s">'+md(e)+'</div></div><div class="v num">'+yen(e.amount)+'</div></div>'; }).join('')+'</div></div>';
   }
-  if(ce.length) h+='<div class="card"><h2>会社使用・明細</h2><div class="list">'+ce.map(function(e){ return '<div class="li tap" data-act="card-edit" data-id="'+e.id+'"><div class="main"><div class="t">'+md(e)+(e.recId?'<span class="muted" style="font-weight:400">・'+esc(e.memo||'')+'</span> <span class="badge acc">毎月</span>':'')+'</div></div><div class="v num">'+yen(e.amount)+'</div></div>'; }).join('')+'</div></div>';
+  if(ce.length) h+='<div class="card"><h2>会社使用・明細</h2><div class="list">'+ce.map(function(e){ return '<div class="li tap" data-act="card-edit" data-id="'+e.id+'"><div class="main"><div class="t">'+md(e)+(e.memo?'<span class="muted" style="font-weight:400">・'+esc(e.memo)+'</span>':'')+(e.recId?' <span class="badge acc">毎月</span>':'')+'</div></div><div class="v num">'+yen(e.amount)+'</div></div>'; }).join('')+'</div></div>';
   if(!es.length) h+='<div class="card"><div class="empty">この支払い分の利用はまだありません。</div></div>';
   var rc=(C.recurring||[]).slice().sort(function(a,b){ return a.day-b.day; }), rTot=rc.reduce(function(t,r){ return t+(r.amount||0); },0);
   h+='<div class="card"><div class="row between"><h2 style="margin:0">毎月の引落</h2><b class="num">月 '+yen(rTot)+'</b></div>'+(rc.length?'<div class="list" style="margin-top:8px">'+rc.map(function(r){ return '<div class="li tap" data-act="rec-edit" data-id="'+r.id+'"><div class="main"><div class="t">'+esc(r.name)+'</div><div class="s">毎月'+r.day+'日・'+(r.use==='company'?'会社使用':'個人使用・'+esc(r.cat||''))+'</div></div><div class="v num">'+yen(r.amount)+'</div></div>'; }).join('')+'</div>':'<p class="sub">まだ登録がありません。</p>')+
@@ -2154,14 +2154,14 @@ function cardSheet(e){
   openSheet(isNew?'カード利用を追加':'カード利用を編集',
     '<div class="seg" style="margin-top:4px"><button type="button" data-act="card-use" data-v="personal" aria-pressed="'+(!co)+'">個人使用</button><button type="button" data-act="card-use" data-v="company" aria-pressed="'+co+'">会社使用</button></div><input type="hidden" name="use" value="'+(co?'company':'personal')+'">'+
     '<label class="f"><span>利用日</span><input class="inp" type="date" name="date" value="'+esc(e.date)+'"></label>'+
-    '<div id="cardPv"'+(co?' hidden':'')+'>'+selField('cat','項目',opts,e.cat||S.card.categories[0])+textField('memo','内容',e.memo,'例：〇〇カントリー')+'</div>'+moneyField('amount','金額',e.amount,'円'),
+    '<div id="cardPv"'+(co?' hidden':'')+'>'+selField('cat','項目',opts,e.cat||S.card.categories[0])+'</div>'+textField('memo','内容',e.memo,'例：〇〇カントリー')+moneyField('amount','金額',e.amount,'円'),
     function(){
       var d=fv('date'), a=manVal('amount');
       if(!/^\d{4}-\d{2}-\d{2}$/.test(d||'')){ toast('利用日を入力してください'); return false; }
       if(a===null||a===0){ toast('金額を入力してください'); return false; }
       var u=fv('use')==='company'?'company':'personal';
-      var x=u==='company'?{id:e.id||uid('cd'), use:u, date:d, amount:a}:{id:e.id||uid('cd'), use:u, date:d, cat:fv('cat'), memo:(fv('memo')||'').trim(), amount:a};
-      if(e.recId){ x.recId=e.recId; x.edited=true; if(u==='company') x.memo=e.memo; }
+      var x=u==='company'?{id:e.id||uid('cd'), use:u, date:d, memo:(fv('memo')||'').trim(), amount:a}:{id:e.id||uid('cd'), use:u, date:d, cat:fv('cat'), memo:(fv('memo')||'').trim(), amount:a};
+      if(e.recId){ x.recId=e.recId; x.edited=true; }
       if(isNew) S.card.entries.push(x); else S.card.entries=S.card.entries.map(function(y){ return y.id===x.id?x:y; });
       ui.cardYm=cardCloseYm(d); toast(cardPayLabel(cardCloseYm(d))+'支払い分に入れました'); return true;
     },
